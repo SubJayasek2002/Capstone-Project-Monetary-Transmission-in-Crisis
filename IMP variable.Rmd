@@ -1,0 +1,167 @@
+---
+title: "Capstone_IMP"
+author: "PS_2021_066"
+date: '2025-12-21'
+output: word_document
+---
+
+```{r}
+library(readxl)
+library(forecast)
+library(tseries)
+library(ggplot2)
+```
+
+```{r}
+library(readxl)
+data <- read_excel("C:/Users/hp/OneDrive/Desktop/STAT/Capstone project/capstone_IMP/Monetary_transmission_data_I.xlsx")
+
+```
+
+```{r}
+IMP <- ts(data$IMP,
+          start = c(2006, 1),
+          frequency = 12)
+IMP
+
+```
+
+
+```{r}
+library(ggplot2)
+ggplot(data, aes(x = DATE, y = IMP)) +
+  geom_line(color = "blue") +
+  geom_point(color = "red", size = 1) +
+  geom_smooth(method = "loess", se = FALSE, color = "darkgreen") +
+  labs(title = "Time Series Plot of IMP with Trend",
+       x = "Time",
+       y = "IMP") +
+  theme_minimal()
+
+```
+
+#Non Stationary, non-linear, inverted-U (hump-shaped) trend.
+
+```{r}
+#Check Stationarity of variables.
+
+library(tseries)
+adf.test(IMP)
+```
+
+
+```{r}
+pp.test(IMP)
+```
+
+```{r}
+kpss.test(IMP)
+```
+
+
+#p > 0.05 in ➡️ IMP is NON-STATIONARY at level, need differencing (d = 1)
+
+
+```{r}
+IMP_d1 <- diff(IMP)
+head(IMP_d1)
+
+```
+
+```{r}
+#Retest
+
+adf.test(IMP_d1)
+pp.test(IMP_d1)
+kpss.test(IMP_d1)
+
+```
+
+#We go with ARIMA model
+#ARIMA(p,1,q)
+
+```{r}
+acf(IMP_d1,main ="ACF of Stationary IMP")
+pacf(IMP_d1,main="PACF of stationary IMP")
+
+```
+
+#ACF cuts off sharply after lag 1
+#PACF decay gradually
+
+#The correct model is ARIMA(0, 1, 1)
+
+
+```{r}
+model <- arima(IMP_d1, order = c(0,1,1))
+summary(model)
+
+```
+
+```{r}
+library(forecast)
+checkresiduals(model)
+
+```
+#Null Hypothesis ($H_0$): The residuals are independent and have no autocorrelation.
+#p-value: $6.113e-05$ (or 0.00006113).
+
+#Because p-value is significantly less than 0.05, we reject the null hypothesis.
+
+```{r}
+fit1 <- arima(IMP_d1, order=c(1,1,1))
+fit2 <- arima(IMP_d1, order=c(0,1,2))
+fit3 <- arima(IMP_d1, order=c(1,1,2))
+
+# Compare AIC
+AIC(fit1, fit2, fit3)
+
+```
+
+```{r}
+auto_fit <- auto.arima(IMP_d1)
+auto_fit
+checkresiduals(auto_fit)
+
+```
+
+#This suggests some autocorrelation remains; the model is an improvement over ARIMA(0,1,1) but still not perfect.
+
+
+```{r}
+#Try adding seasonality
+fit1 <- arima(IMP, order=c(1,1,1), seasonal=c(0,0,2))
+fit2 <- arima(IMP, order=c(0,1,1), seasonal=c(1,0,2))
+fit3 <- arima(IMP, order=c(1,1,1), seasonal=c(1,0,2))
+
+AIC(fit1, fit2, fit3)
+checkresiduals(fit1)
+checkresiduals(fit2)
+checkresiduals(fit3)
+
+```
+
+```{r}
+AIC(fit1, fit2, fit3)  # where fit1 = ARIMA(1,1,1)(0,0,2)[12], etc.
+
+
+```
+
+```{r}
+#fit 2 has the lowest AIC.
+library(forecast)
+checkresiduals(fit2)
+
+```
+
+```{r}
+forecast_fit <- forecast(fit2, h=12)  # forecast next 12 periods
+plot(forecast_fit)
+
+```
+
+#The model predicts that IMP will likely remain in the 1500–1700 range in the near future.
+
+#The wider 95% interval shows that there is still some uncertainty in the forecast.
+
+#Overall, the model captures general trends but cannot predict sudden shocks.
